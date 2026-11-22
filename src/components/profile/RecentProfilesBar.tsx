@@ -1,46 +1,8 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useEffect, useCallback } from 'react';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/lib/auth/context';
-
-export interface RecentProfileItem {
-  uid: string;
-  nickname: string;
-  profilePicture?: string;
-  timestamp: number;
-}
-
-const STORAGE_KEY = 'genbuilds_recent_profiles_tabs';
-
-const DEFAULT_SEEDED_PROFILES: RecentProfileItem[] = [
-  { uid: '1818407519', nickname: 'Sancho', timestamp: 1700000007 },
-  { uid: '702914820', nickname: 'DianaLegend', timestamp: 1700000006 },
-  { uid: '1813164100', nickname: 'Addy', timestamp: 1700000005 },
-  { uid: '810294711', nickname: 'ZENNY', timestamp: 1700000004 },
-  { uid: '719382049', nickname: 'Aether_Rathod', timestamp: 1700000003 },
-  { uid: '859302914', nickname: 'Goofy', timestamp: 1700000002 },
-  { uid: '855842984', nickname: 'AnirudhArcade', timestamp: 1700000001 },
-];
-
-function loadStoredProfiles(): RecentProfileItem[] {
-  if (typeof window === 'undefined') return DEFAULT_SEEDED_PROFILES;
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return DEFAULT_SEEDED_PROFILES;
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) && parsed.length > 0 ? parsed : DEFAULT_SEEDED_PROFILES;
-  } catch {
-    return DEFAULT_SEEDED_PROFILES;
-  }
-}
-
-function saveProfiles(items: RecentProfileItem[]) {
-  if (typeof window === 'undefined') return;
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
-  } catch {}
-}
 
 interface RecentProfilesBarProps {
   currentUid: string;
@@ -53,46 +15,63 @@ export default function RecentProfilesBar({
   currentNickname,
   currentAvatar,
 }: RecentProfilesBarProps) {
-  const { isFavorited, toggleFavorite } = useAuth();
-  const [profiles, setProfiles] = useState<RecentProfileItem[]>(DEFAULT_SEEDED_PROFILES);
-  const [mounted, setMounted] = useState(false);
+  const { isFavorited, toggleFavorite, favorites } = useAuth();
 
-  // Sync current profile into recent profiles
+  // Clean up any legacy pre-seeded profiles from older localStorage keys
   useEffect(() => {
-    setMounted(true);
-    const existing = loadStoredProfiles();
-    const updated = [
-      {
-        uid: currentUid,
-        nickname: currentNickname || 'Player',
-        profilePicture: currentAvatar,
-        timestamp: Date.now(),
-      },
-      ...existing.filter((p) => p.uid !== currentUid),
-    ].slice(0, 15);
+    if (typeof window !== 'undefined') {
+      try {
+        localStorage.removeItem('genbuilds_recent_profiles_tabs');
+      } catch {}
+    }
+  }, []);
 
-    setProfiles(updated);
-    saveProfiles(updated);
-  }, [currentUid, currentNickname, currentAvatar]);
+  // Build the list of tabs:
+  // 1. Current active profile being viewed
+  // 2. ONLY profiles that the user has explicitly starred (favorited)
+  // No pre-seeded dummy profiles and no unstarred extra players!
+  const currentTab = {
+    uid: currentUid,
+    nickname: currentNickname || 'Player',
+    profilePicture: currentAvatar,
+  };
+
+  const starredTabs = favorites
+    .filter((f) => f.targetUid !== currentUid)
+    .map((f) => ({
+      uid: f.targetUid,
+      nickname: f.targetNickname || `UID ${f.targetUid}`,
+      profilePicture: f.targetAvatarUrl || undefined,
+    }));
+
+  const tabs = [currentTab, ...starredTabs];
 
   const handleRemove = useCallback(
-    (e: React.MouseEvent, uidToRemove: string) => {
+    async (e: React.MouseEvent, uidToRemove: string) => {
       e.stopPropagation();
       e.preventDefault();
-      const next = profiles.filter((p) => p.uid !== uidToRemove);
-      setProfiles(next);
-      saveProfiles(next);
 
-      // If removed current UID and other tabs exist, navigate to first remaining
-      if (uidToRemove === currentUid && next.length > 0 && typeof window !== 'undefined') {
-        window.location.href = `/u/${next[0].uid}`;
+      // If favorited, remove from favorites
+      if (isFavorited(uidToRemove)) {
+        await toggleFavorite(uidToRemove);
+      }
+
+      // If removing the currently viewed tab:
+      // Navigate to the first remaining starred tab, or fallback to /leaderboard
+      if (uidToRemove === currentUid) {
+        const remaining = favorites.filter((f) => f.targetUid !== uidToRemove);
+        if (remaining.length > 0 && typeof window !== 'undefined') {
+          window.location.href = `/u/${remaining[0].targetUid}`;
+        } else if (typeof window !== 'undefined') {
+          window.location.href = '/leaderboard';
+        }
       }
     },
-    [profiles, currentUid]
+    [isFavorited, toggleFavorite, currentUid, favorites]
   );
 
   const handleToggleStar = useCallback(
-    async (e: React.MouseEvent, item: RecentProfileItem) => {
+    async (e: React.MouseEvent, item: { uid: string; nickname: string; profilePicture?: string }) => {
       e.stopPropagation();
       e.preventDefault();
       await toggleFavorite(item.uid, item.nickname, item.profilePicture);
@@ -103,7 +82,7 @@ export default function RecentProfilesBar({
   return (
     <div className="w-full bg-[#0a0e12] border border-[#1b252f] rounded-xl overflow-hidden select-none shadow-md mb-2">
       <div className="flex items-center overflow-x-auto no-scrollbar">
-        {profiles.map((item) => {
+        {tabs.map((item) => {
           const isActive = item.uid === currentUid;
           const favorited = isFavorited(item.uid);
 
@@ -133,7 +112,7 @@ export default function RecentProfilesBar({
                 type="button"
                 onClick={(e) => handleToggleStar(e, item)}
                 className="p-0.5 rounded hover:bg-white/10 transition-colors cursor-pointer"
-                title={favorited ? "Favorited in Watchlist" : "Bookmark this player"}
+                title={favorited ? "Favorited in Watchlist (Click to unstar)" : "Bookmark this player (Click to star)"}
               >
                 <svg
                   className={cn(
@@ -155,7 +134,7 @@ export default function RecentProfilesBar({
                 type="button"
                 onClick={(e) => handleRemove(e, item.uid)}
                 className="p-0.5 rounded-full text-[#5d7182] hover:text-white hover:bg-white/10 transition-colors cursor-pointer opacity-70 group-hover:opacity-100"
-                title={`Close ${item.nickname}`}
+                title={isActive ? `Close ${item.nickname}` : `Remove ${item.nickname} from favorites`}
               >
                 <svg
                   className="w-3 h-3"
