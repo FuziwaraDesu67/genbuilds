@@ -28,6 +28,18 @@
   image-rendering: pixelated;
 }
 
+.cv-chromatic {
+  font-family: var(--font-pixel-cv, 'Silkscreen'), 'Press Start 2P', ui-monospace, monospace;
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #ffffff;
+  text-shadow:
+    -1px 0 0 rgba(0, 242, 234, 0.92),
+    1px 0 0 rgba(255, 0, 80, 0.88),
+    0 0 8px rgba(255, 255, 255, 0.14);
+}
+
 * {
   margin: 0;
   padding: 0;

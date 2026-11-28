@@ -117,56 +117,76 @@ export function StatIcon({
   size = 15,
   className = '',
   style,
+  showPercent = false,
 }: {
   statKey: string;
   element?: Element;
   size?: number | string;
   className?: string;
   style?: React.CSSProperties;
+  showPercent?: boolean;
 }) {
-  switch (statKey) {
-    case 'hp':
-    case 'hpPercent':
-      return <StatHpIcon size={size} className={className} style={style} />;
-    case 'atk':
-    case 'atkPercent':
-      return <StatAtkIcon size={size} className={className} style={style} />;
-    case 'def':
-    case 'defPercent':
-      return <StatDefIcon size={size} className={className} style={style} />;
-    case 'em':
-      return <StatEmIcon size={size} className={className} style={style} />;
-    case 'cr':
-      return <StatCritRateIcon size={size} className={className} style={style} />;
-    case 'cd':
-      return <StatCritDmgIcon size={size} className={className} style={style} />;
-    case 'er':
-      return <StatErIcon size={size} className={className} style={style} />;
-    case 'healingBonus':
-      return <StatHpIcon size={size} className={className} style={style} />;
-    case 'pyroDmgBonus':
-      return <ElementIcon element="Pyro" size={size} className={className} style={style} />;
-    case 'hydroDmgBonus':
-      return <ElementIcon element="Hydro" size={size} className={className} style={style} />;
-    case 'electroDmgBonus':
-      return <ElementIcon element="Electro" size={size} className={className} style={style} />;
-    case 'cryoDmgBonus':
-      return <ElementIcon element="Cryo" size={size} className={className} style={style} />;
-    case 'dendroDmgBonus':
-      return <ElementIcon element="Dendro" size={size} className={className} style={style} />;
-    case 'anemoDmgBonus':
-      return <ElementIcon element="Anemo" size={size} className={className} style={style} />;
-    case 'geoDmgBonus':
-      return <ElementIcon element="Geo" size={size} className={className} style={style} />;
-    case 'physicalDmgBonus':
-      return <StatAtkIcon size={size} className={className} style={style} />;
-    case 'dmgBonus':
-      return element ? (
-        <ElementIcon element={element} size={size} className={className} style={style} />
-      ) : (
-        <StatAtkIcon size={size} className={className} style={style} />
-      );
-    default:
-      return <StatCritRateIcon size={size} className={className} style={style} />;
+  const renderSvg = () => {
+    switch (statKey) {
+      case 'hp':
+      case 'hpPercent':
+        return <StatHpIcon size={size} className={className} style={style} />;
+      case 'atk':
+      case 'atkPercent':
+        return <StatAtkIcon size={size} className={className} style={style} />;
+      case 'def':
+      case 'defPercent':
+        return <StatDefIcon size={size} className={className} style={style} />;
+      case 'em':
+        return <StatEmIcon size={size} className={className} style={style} />;
+      case 'cr':
+        return <StatCritRateIcon size={size} className={className} style={style} />;
+      case 'cd':
+        return <StatCritDmgIcon size={size} className={className} style={style} />;
+      case 'er':
+        return <StatErIcon size={size} className={className} style={style} />;
+      case 'healingBonus':
+        return <StatHpIcon size={size} className={className} style={style} />;
+      case 'pyroDmgBonus':
+        return <ElementIcon element="Pyro" size={size} className={className} style={style} />;
+      case 'hydroDmgBonus':
+        return <ElementIcon element="Hydro" size={size} className={className} style={style} />;
+      case 'electroDmgBonus':
+        return <ElementIcon element="Electro" size={size} className={className} style={style} />;
+      case 'cryoDmgBonus':
+        return <ElementIcon element="Cryo" size={size} className={className} style={style} />;
+      case 'dendroDmgBonus':
+        return <ElementIcon element="Dendro" size={size} className={className} style={style} />;
+      case 'anemoDmgBonus':
+        return <ElementIcon element="Anemo" size={size} className={className} style={style} />;
+      case 'geoDmgBonus':
+        return <ElementIcon element="Geo" size={size} className={className} style={style} />;
+      case 'physicalDmgBonus':
+        return <StatAtkIcon size={size} className={className} style={style} />;
+      case 'dmgBonus':
+        return element ? (
+          <ElementIcon element={element} size={size} className={className} style={style} />
+        ) : (
+          <StatAtkIcon size={size} className={className} style={style} />
+        );
+      default:
+        return <StatCritRateIcon size={size} className={className} style={style} />;
+    }
+  };
+
+  if (showPercent && (statKey === 'hpPercent' || statKey === 'atkPercent' || statKey === 'defPercent')) {
+    return (
+      <span className="relative inline-flex items-center justify-center shrink-0">
+        {renderSvg()}
+        <span
+          className="text-[7px] font-black leading-none ml-[1px] self-end pb-[0.5px] opacity-95"
+          aria-hidden="true"
+        >
+          %
+        </span>
+      </span>
+    );
   }
+
+  return renderSvg();
 }

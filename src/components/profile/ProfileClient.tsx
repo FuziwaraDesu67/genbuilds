@@ -975,7 +975,7 @@ export default function ProfileClient({ uid, initialData }: ProfileClientProps) 
                           <th className="py-3 px-2 md:px-3 w-16 md:w-20 text-center text-[#8e8a84]">Const</th>
                           <th className="py-3 px-3 md:px-4 w-24 text-[#8e8a84]">Weapon</th>
                           <th className="py-3 px-3 md:px-4 w-20 text-[#8e8a84]">Sets</th>
-                          <th className="py-3 px-3 md:px-4 min-w-[320px]">
+                          <th className="py-3 px-3 md:px-4 min-w-[315px]">
                             <span className="text-[#8e8a84]">Crit Value </span>
                             <span className="text-[#c9a66b]">↓</span>
                           </th>
@@ -1036,8 +1036,6 @@ export default function ProfileClient({ uid, initialData }: ProfileClientProps) 
                             const resolvedWeaponName = resolveWeaponName(char.weapon.id, char.weapon.name);
                             const cr = char.stats.cr || 0;
                             const cd = char.stats.cd || 0;
-                            const sum = cr + cd;
-                            const crRatio = sum > 0 ? Math.max(12, Math.min(88, (cr / sum) * 100)) : 50;
                             const denseStats = getDenseKeyStats(char);
 
                             return (
@@ -1140,14 +1138,14 @@ export default function ProfileClient({ uid, initialData }: ProfileClientProps) 
                                   </div>
                                 </td>
 
-                                {/* Crit Value ↓ with ratio bar */}
+                                {/* Crit Value ↓ (CR : CD + Chromatic Pixel CV Display) */}
                                 <td className="py-3 px-3 md:px-4 whitespace-nowrap">
-                                  <div className="flex items-center gap-3">
-                                    <span className="text-[13px] md:text-[14px] font-mono text-[#ece9e2] min-w-[104px]">
+                                  <div className="flex items-center justify-between gap-4 max-w-[315px]">
+                                    <span className="text-[13px] md:text-[14px] font-mono text-[#ece9e2] tabular-nums">
                                       {cr.toFixed(1)} : {cd.toFixed(1)}
                                       {char.setBonusCr ? (
                                         <span
-                                          className="text-[11px] text-[#c9a66b] font-mono font-semibold ml-1"
+                                          className="text-[11px] text-[#c9a66b] font-mono font-semibold ml-1.5"
                                           title={`${char.isCvCapped ? 'Capped at 100% CR' : 'Set Bonus'}: +${char.setBonusCr}% CR`}
                                         >
                                           (+{char.setBonusCr}%)
@@ -1155,13 +1153,11 @@ export default function ProfileClient({ uid, initialData }: ProfileClientProps) 
                                       ) : null}
                                     </span>
 
-                                    <div className="w-[100px] md:w-[120px] h-[5px] rounded-full overflow-hidden flex bg-[#2a2a2f] shrink-0" title={`CR: ${cr.toFixed(1)}% | CD: ${cd.toFixed(1)}%`}>
-                                      <div style={{ width: `${crRatio}%` }} className="h-full bg-[#c9a66b]" />
-                                      <div className="flex-1 h-full bg-[#b8694f]" />
-                                    </div>
-
-                                    <span className="text-[14px] md:text-[15px] font-mono font-bold text-[#c9a66b] shrink-0 min-w-[68px] text-right">
-                                      {formattedCharCv}
+                                    <span
+                                      className="cv-chromatic text-[15px] md:text-[16px] leading-none shrink-0 text-right tabular-nums"
+                                      title={char.setBonusCr ? `${char.effectiveCv ?? charCv} effective CV (includes +${char.setBonusCr}% set CR, 100% CR capped)` : formattedCharCv.toUpperCase()}
+                                    >
+                                      {formattedCharCv.toUpperCase()}
                                     </span>
                                   </div>
                                 </td>

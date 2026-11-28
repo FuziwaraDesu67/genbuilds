@@ -23,10 +23,15 @@ export const metadata: Metadata = {
   },
 };
 
-import { Inter, Playfair_Display } from "next/font/google";
+import { Inter, Playfair_Display, Silkscreen } from "next/font/google";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
 const playfair = Playfair_Display({ subsets: ["latin"], variable: "--font-playfair" });
+const silkscreen = Silkscreen({
+  subsets: ["latin"],
+  weight: ["400", "700"],
+  variable: "--font-pixel-cv",
+});
 
 export default function RootLayout({
   children,
@@ -34,7 +39,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${inter.variable} ${playfair.variable}`}>
+    <html lang="en" className={`${inter.variable} ${playfair.variable} ${silkscreen.variable}`}>
       <body className="font-sans antialiased text-white bg-black min-h-screen flex flex-col">
         <BackgroundProvider>
           <AuthProvider>

@@ -66,28 +66,57 @@ function getSubstatRv(key: string, value: number): number {
   return Math.round((value / max) * 100);
 }
 
-// Calculate total piece RV%
-function getPieceTotalRv(subStats: ArtifactSubStat[]): number {
-  return subStats.reduce((sum, s) => sum + getSubstatRv(s.key, s.value), 0);
-}
+const PERCENT_STAT_KEYS = new Set([
+  'cr',
+  'cd',
+  'er',
+  'atkPercent',
+  'hpPercent',
+  'defPercent',
+  'healingBonus',
+  'pyroDmgBonus',
+  'hydroDmgBonus',
+  'electroDmgBonus',
+  'cryoDmgBonus',
+  'dendroDmgBonus',
+  'anemoDmgBonus',
+  'geoDmgBonus',
+  'physicalDmgBonus',
+]);
 
-// Count Crit upgrades (C x1, C x2, etc.)
-function getCritRollsCount(subStats: ArtifactSubStat[]): number {
-  let critRolls = 0;
-  for (const s of subStats) {
-    if (s.key === 'cr' || s.key === 'cd') {
-      const rolls = s.rolls || 1;
-      if (rolls > 1) {
-        critRolls += (rolls - 1);
-      }
-    }
-  }
-  return critRolls;
+function isPercentStatKey(key: string): boolean {
+  return PERCENT_STAT_KEYS.has(key);
 }
 
 function formatStatDisplay(key: string, value: number): string {
-  const isPercent = ['cr', 'cd', 'er', 'atkPercent', 'hpPercent', 'defPercent', 'healingBonus', 'pyroDmgBonus', 'hydroDmgBonus', 'electroDmgBonus', 'cryoDmgBonus', 'dendroDmgBonus', 'anemoDmgBonus', 'geoDmgBonus', 'physicalDmgBonus'].includes(key);
-  return isPercent ? `${value.toFixed(1)}%` : formatNumber(Math.round(value));
+  return isPercentStatKey(key) ? `${value.toFixed(1)}%` : formatNumber(Math.round(value));
+}
+
+function formatArtifactStatNoComma(key: string, value: number): string {
+  return isPercentStatKey(key) ? `${value.toFixed(1)}%` : String(Math.round(value));
+}
+
+function getArtifactPieceCv(art: Artifact): number {
+  if (art.cv !== undefined) return art.cv;
+  const crSub = (art.subStats || []).find((s) => s.key === 'cr');
+  const cdSub = (art.subStats || []).find((s) => s.key === 'cd');
+  return parseFloat((((crSub?.value || 0) * 2) + (cdSub?.value || 0)).toFixed(1));
+}
+
+function getArtifactTierTheme(pieceCv: number, isCirclet: boolean): { border: string; accent: string } {
+  const high = isCirclet ? 35 : 45;
+  const great = isCirclet ? 28 : 38;
+  const good = isCirclet ? 20 : 28;
+  if (pieceCv >= high) {
+    return { border: 'rgba(234, 179, 8, 0.85)', accent: '#eab308' };
+  }
+  if (pieceCv >= great) {
+    return { border: 'rgba(245, 158, 11, 0.82)', accent: '#f59e0b' };
+  }
+  if (pieceCv >= good) {
+    return { border: 'rgba(168, 85, 247, 0.78)', accent: '#a855f7' };
+  }
+  return { border: 'rgba(96, 165, 250, 0.75)', accent: '#60a5fa' };
 }
 
 export const SUBSTAT_STYLE_CONFIG: Record<
@@ -1130,151 +1159,143 @@ export default function AkashaShowcaseCard({
 
         {/* ── Card Lower Section: The 5 Canonical Artifact Pieces ─────────── */}
         <div
-          className="p-4 sm:p-5 border-t backdrop-blur-sm"
+          className="p-3.5 sm:p-4 border-t backdrop-blur-sm"
           style={{
             backgroundColor: elementTheme.trayBg,
             borderColor: elementTheme.divider,
           }}
         >
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-3.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-2.5">
             {sortedArtifacts.map((art, idx) => {
               if (!art) {
                 return (
                   <div
                     key={idx}
-                    className="rounded-xl border border-dashed border-white/15 bg-black/25 p-4 text-center text-xs text-zinc-500 flex items-center justify-center min-h-[192px]"
+                    className="h-[120px] rounded-[4px] border border-dashed border-white/15 bg-black/25 p-3 text-center text-xs text-zinc-500 flex items-center justify-center"
                   >
                     Empty {slotOrder[idx]}
                   </div>
                 );
               }
 
-              const pieceRv = getPieceTotalRv(art.subStats || []);
-              const critRolls = getCritRollsCount(art.subStats || []);
-
-              // Border and glare color per slot matching official Akasha aesthetic
-              const slotThemes: Record<string, { border: string; glare: string }> = {
-                flower: { border: 'rgba(249, 115, 22, 0.45)', glare: '#fb923c' },
-                plume: { border: 'rgba(59, 130, 246, 0.45)', glare: '#60a5fa' },
-                sands: { border: 'rgba(251, 191, 36, 0.45)', glare: '#fbbf24' },
-                goblet: { border: 'rgba(250, 204, 21, 0.45)', glare: '#facc15' },
-                circlet: { border: 'rgba(255, 255, 255, 0.16)', glare: '#e4e4e7' },
-              };
-              const slotTheme = slotThemes[art.slot] || { border: 'rgba(255, 255, 255, 0.16)', glare: '#e4e4e7' };
+              const pieceCv = getArtifactPieceCv(art);
+              const formattedPieceCv = Number(pieceCv.toFixed(1));
+              const tierTheme = getArtifactTierTheme(pieceCv, art.slot === 'circlet');
 
               return (
-                <GlareHover
+                <div
                   key={art.id || idx}
-                  width="100%"
-                  height="100%"
-                  background="rgba(14, 17, 24, 0.76)"
-                  borderRadius="12px"
-                  borderColor={slotTheme.border}
-                  glareColor={slotTheme.glare}
-                  glareOpacity={0.25}
-                  transitionDuration={550}
-                  mode="hover"
-                  className="min-h-[192px] !place-items-stretch backdrop-blur-sm transition-transform duration-200 hover:-translate-y-0.5"
+                  className="relative h-[120px] rounded-[4px] overflow-hidden border bg-[#0c0f16]/75 backdrop-blur-sm transition-transform duration-150 hover:-translate-y-0.5 select-none group shadow-md"
+                  style={{ borderColor: tierTheme.border }}
+                  title={`${art.name} (${art.setName}) • ${formattedPieceCv} cv`}
                 >
-                  <div className="w-full h-full p-3.5 flex flex-col justify-between text-xs">
-                    {/* Artifact Piece Header: RV% & Crit Rolls */}
-                    <div className="flex items-center justify-between pb-2 border-b border-zinc-800/80">
-                      <span className="text-xs font-bold text-amber-400 font-mono">
-                        {pieceRv}% RV
-                      </span>
-                      {critRolls > 0 && (
-                        <span className="px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 font-bold text-[11px] border border-sky-400/40">
-                          C ×{critRolls}
-                        </span>
-                      )}
-                    </div>
+                  {/* Full-Height Left Bleed Artifact Artwork with Smooth Right Fade */}
+                  <div
+                    className="absolute inset-y-0 left-0 w-[62%] pointer-events-none select-none overflow-hidden"
+                    style={{
+                      WebkitMaskImage:
+                        'linear-gradient(to right, rgba(0,0,0,0.92) 8%, rgba(0,0,0,0.58) 52%, rgba(0,0,0,0) 96%)',
+                      maskImage:
+                        'linear-gradient(to right, rgba(0,0,0,0.92) 8%, rgba(0,0,0,0.58) 52%, rgba(0,0,0,0) 96%)',
+                    }}
+                  >
+                    <img
+                      src={art.icon}
+                      alt={art.name}
+                      className="w-full h-full object-cover object-left scale-110 -translate-x-1 transition-transform duration-300 group-hover:scale-115"
+                      onError={(e) => {
+                        (e.target as HTMLImageElement).src = `https://enka.network/ui/UI_RelicIcon_${art.setId}_4.png`;
+                      }}
+                    />
+                    <div
+                      className="absolute inset-x-0 bottom-0 h-10"
+                      style={{ background: 'linear-gradient(to top, rgba(8,10,15,0.72), transparent)' }}
+                    />
+                  </div>
 
-                    {/* Artifact Body: Icon + Mainstat (Left) & Substats (Right) */}
-                    <div className="grid grid-cols-12 gap-2.5 py-2.5 items-center flex-1">
-                      {/* Left 5 cols: Relic Icon & Main Stat Pill */}
-                      <div className="col-span-5 flex flex-col items-center justify-center">
-                        <div className="relative w-14 h-14 xl:w-16 xl:h-16 rounded-xl overflow-hidden bg-black/45 border border-zinc-700/80 shadow-inner">
-                          <img
-                            src={art.icon}
-                            alt={art.name}
-                            className="w-full h-full object-contain p-1"
-                            onError={(e) => {
-                              (e.target as HTMLImageElement).src = `https://enka.network/ui/UI_RelicIcon_${art.setId}_4.png`;
-                            }}
-                          />
-                        </div>
+                  {/* Top-Left Corner Piece CV Pill */}
+                  <div
+                    className="absolute top-0 left-0 z-20 px-1.5 py-[2px] bg-[#0c0e14]/90 border-r border-b rounded-br-[4px] text-[10.5px] font-semibold leading-tight text-white/95 tabular-nums tracking-tight"
+                    style={{ borderColor: tierTheme.border }}
+                  >
+                    {formattedPieceCv} cv
+                  </div>
+
+                  {/* Bottom-Left Compact Main Stat Pill */}
+                  <div className="absolute bottom-1.5 left-1.5 z-20 px-1.5 py-[2px] rounded-[4px] bg-black/80 border border-white/10 flex items-center gap-1 shadow-md">
+                    <StatIcon
+                      statKey={art.mainStat.key}
+                      element={character.element}
+                      size={12}
+                      showPercent={isPercentStatKey(art.mainStat.key)}
+                      className="text-white shrink-0"
+                    />
+                    <span className="text-[11px] font-bold text-white tabular-nums tracking-tight leading-none">
+                      {formatArtifactStatNoComma(art.mainStat.key, art.mainStat.value)}
+                    </span>
+                  </div>
+
+                  {/* Right Interior: 4 Vertically Aligned Substat Rows */}
+                  <div className="relative z-10 h-full flex flex-col justify-center items-end pr-2 pl-[36%] py-1.5 gap-[6px]">
+                    {(art.subStats || []).slice(0, 4).map((sub, sIdx) => {
+                      const rolls = Math.min(5, Math.max(1, sub.rolls || 1));
+                      const isCrit = sub.key === 'cr' || sub.key === 'cd';
+                      const isFlat = sub.key === 'hp' || sub.key === 'atk' || sub.key === 'def';
+                      const isHighlight = isCrit || (!isFlat && rolls >= 3);
+                      const isMedium = !isHighlight && !isFlat && rolls >= 2;
+                      const textToneClass = isHighlight
+                        ? 'text-white font-semibold'
+                        : isMedium
+                        ? 'text-zinc-200/80 font-medium'
+                        : 'text-zinc-300/60 font-normal';
+
+                      return (
                         <div
-                          className="mt-2.5 px-2.5 py-1 rounded-lg bg-black/90 border shadow-md flex items-center justify-center gap-1.5 font-mono whitespace-nowrap"
-                          style={{
-                            borderColor: (SUBSTAT_STYLE_CONFIG[art.mainStat.key]?.iconColor || '#e4e4e7') + '66',
-                          }}
+                          key={sIdx}
+                          className={cn(
+                            "w-full flex items-center justify-end gap-1 leading-none",
+                            textToneClass
+                          )}
+                          title={`${sub.key}: ${formatArtifactStatNoComma(sub.key, sub.value)} (${rolls} roll${rolls > 1 ? 's' : ''})`}
                         >
-                          <StatIcon
-                            statKey={art.mainStat.key}
-                            size={14}
-                            style={{ color: SUBSTAT_STYLE_CONFIG[art.mainStat.key]?.iconColor || '#e4e4e7' }}
-                            className="shrink-0 drop-shadow-sm"
-                          />
-                          <span className="text-xs md:text-[13px] font-black text-white tracking-tight">
-                            {formatStatDisplay(art.mainStat.key, art.mainStat.value)}
+                          {/* Roll Dots Left of Icon */}
+                          <span className="flex items-center justify-end gap-[2px] w-7 shrink-0">
+                            {Array.from({ length: rolls }).map((_, pipIdx) => (
+                              <span
+                                key={pipIdx}
+                                className={cn(
+                                  "w-[3px] h-[3px] rounded-full inline-block",
+                                  isHighlight ? "bg-white" : "bg-current"
+                                )}
+                              />
+                            ))}
+                          </span>
+
+                          {/* Monochrome Stat Icon */}
+                          <span className="w-3.5 flex items-center justify-center shrink-0">
+                            <StatIcon
+                              statKey={sub.key}
+                              size={12}
+                              showPercent={isPercentStatKey(sub.key)}
+                              className="text-current shrink-0"
+                            />
+                          </span>
+
+                          {/* Left-Aligned Substat Value */}
+                          <span className="w-[42px] text-left text-[11.5px] tabular-nums tracking-tight font-sans shrink-0">
+                            {formatArtifactStatNoComma(sub.key, sub.value)}
                           </span>
                         </div>
-                      </div>
-
-                      {/* Right 7 cols: 4 Substats with Roll Dots */}
-                      <div className="col-span-7 space-y-2 py-0.5">
-                        {art.subStats.map((sub, sIdx) => {
-                          const styleCfg = SUBSTAT_STYLE_CONFIG[sub.key] || {
-                            iconColor: '#e4e4e7',
-                            valueClass: 'text-white font-semibold',
-                            pipClass: 'text-zinc-400',
-                            label: sub.key,
-                          };
-                          const rolls = Math.min(5, Math.max(1, sub.rolls || 1));
-                          const dots = '●'.repeat(rolls);
-                          const isCrit = sub.key === 'cr' || sub.key === 'cd';
-
-                          return (
-                            <div
-                              key={sIdx}
-                              className="flex items-center justify-between font-mono"
-                            >
-                              {/* Roll Pips: Bold, distinct, colored by stat tier */}
-                              <span
-                                className={cn(
-                                  "tracking-tight text-xs font-black",
-                                  styleCfg.pipClass,
-                                  rolls > 2 && isCrit && "drop-shadow-[0_0_4px_rgba(251,191,36,0.5)]"
-                                )}
-                                title={`${rolls} roll${rolls > 1 ? 's' : ''}`}
-                              >
-                                {dots}
-                              </span>
-
-                              {/* Stat Icon + High-Contrast Formatted Value */}
-                              <div className="flex items-center gap-1.5 text-right">
-                                <StatIcon
-                                  statKey={sub.key}
-                                  size={15}
-                                  style={{ color: styleCfg.iconColor }}
-                                  className="shrink-0 drop-shadow-sm"
-                                />
-                                <span
-                                  className={cn(
-                                    "text-xs md:text-[13px] font-black tracking-tight",
-                                    styleCfg.valueClass
-                                  )}
-                                >
-                                  {formatStatDisplay(sub.key, sub.value)}
-                                </span>
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
+                      );
+                    })}
                   </div>
-                </GlareHover>
+
+                  {/* Bottom-Right Tier Corner Triangle */}
+                  <div
+                    className="absolute bottom-0 right-0 w-0 h-0 border-l-[7px] border-l-transparent border-b-[7px] z-20 pointer-events-none"
+                    style={{ borderBottomColor: tierTheme.accent }}
+                  />
+                </div>
               );
             })}
           </div>
