@@ -172,3 +172,106 @@ body {
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
+
+/* Mercury Rail Loader animations & styling */
+@keyframes mercury-travel {
+  0%,
+  8% {
+    transform: translateY(-50%) translateX(0);
+  }
+  92%,
+  100% {
+    transform: translateY(-50%) translateX(calc(var(--mercury-width) - 18px));
+  }
+}
+
+@keyframes mercury-shape {
+  from {
+    transform: translateY(-50%) scaleX(0.88);
+  }
+  to {
+    transform: translateY(-50%) scaleX(1.12);
+  }
+}
+
+.mercury-rail-loader-root {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  color: #f4f4f5;
+}
+
+.mercury-rail-loader-rail {
+  position: relative;
+  display: block;
+  width: var(--mercury-width, 220px);
+  height: 6px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.08);
+  box-shadow:
+    inset 0 1px 2px rgba(0, 0, 0, 0.78),
+    0 0 0 1px rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+
+.mercury-rail-loader-traveler {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 18px;
+  height: 100%;
+  transform: translateY(-50%) translateX(0);
+  animation: mercury-travel var(--mercury-duration, 2100ms) cubic-bezier(0.65, 0, 0.35, 1) infinite alternate;
+  will-change: transform;
+}
+
+.mercury-rail-loader-trail {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 44px;
+  height: 100%;
+  border-radius: 9999px;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(
+    ellipse at center,
+    color-mix(in srgb, var(--mercury-accent, currentColor) 55%, transparent) 0%,
+    transparent 72%
+  );
+  filter: blur(2px);
+  opacity: 0.75;
+  pointer-events: none;
+}
+
+.mercury-rail-loader-mercury {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 18px;
+  height: 100%;
+  border-radius: 9999px;
+  transform-origin: center;
+  transform: translateY(-50%) scaleX(0.88);
+  background: linear-gradient(
+    180deg,
+    #ffffff 0%,
+    var(--mercury-accent, currentColor) 55%,
+    color-mix(in srgb, var(--mercury-accent, currentColor) 70%, #000000) 100%
+  );
+  box-shadow:
+    0 0 10px color-mix(in srgb, var(--mercury-accent, currentColor) 65%, transparent),
+    0 0 2px rgba(255, 255, 255, 0.85);
+  animation: mercury-shape var(--mercury-shape-duration, 1050ms) ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+.mercury-rail-loader-label {
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(244, 244, 245, 0.78);
+  font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+}

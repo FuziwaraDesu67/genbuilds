@@ -23,7 +23,7 @@ import { motion } from 'framer-motion';
 import { useBackground } from '@/components/background/BackgroundContext';
 import { useAuth } from '@/lib/auth/context';
 import { ElementIcon } from '@/components/ui/element-icons';
-import LoadingScreen from '@/components/ui/8bit-loading-screen';
+import { MercuryRailLoader } from '@/components/ui/mercury-rail-loader';
 import {
   RotateCw,
   Trophy,
@@ -157,6 +157,9 @@ export default function ProfileClient({ uid, initialData }: ProfileClientProps) 
   const [data, setData] = useState<EnkaData | null>(initialData || null);
   const [loading, setLoading] = useState(!initialData);
   const [error, setError] = useState<string | null>(null);
+  const [splashMinElapsed, setSplashMinElapsed] = useState(false);
+  const [isSplashVisible, setIsSplashVisible] = useState(true);
+  const [isSplashFading, setIsSplashFading] = useState(false);
   const [ttl, setTtl] = useState(initialData?.ttl || 0);
   const [nowMs, setNowMs] = useState<number | null>(null);
   const [selectedCharacterId, setSelectedCharacterId] = useState<number | null>(
@@ -210,6 +213,8 @@ export default function ProfileClient({ uid, initialData }: ProfileClientProps) 
     try {
       setLoading(true);
       setError(null);
+      setIsSplashVisible(true);
+      setIsSplashFading(false);
 
       const response = await fetch(`/api/player/${uid}`);
 
@@ -268,6 +273,40 @@ export default function ProfileClient({ uid, initialData }: ProfileClientProps) 
     return () => clearInterval(interval);
   }, [ttl]);
 
+  // Ensure MercuryRailLoader always appears on every profile entry for every user
+  useEffect(() => {
+    setSplashMinElapsed(false);
+    setIsSplashVisible(true);
+    setIsSplashFading(false);
+
+    const timer = setTimeout(() => {
+      setSplashMinElapsed(true);
+    }, 1200);
+
+    return () => clearTimeout(timer);
+  }, [uid]);
+
+  // Begin fade-out once both data is ready and minimum splash duration elapsed
+  useEffect(() => {
+    if (error) {
+      setIsSplashVisible(false);
+      setIsSplashFading(false);
+      return;
+    }
+    if (!loading && splashMinElapsed && isSplashVisible && !isSplashFading) {
+      setIsSplashFading(true);
+    }
+  }, [error, loading, splashMinElapsed, isSplashVisible, isSplashFading]);
+
+  // Unmount splash overlay after fade-out completes
+  useEffect(() => {
+    if (!isSplashFading) return;
+    const unmountTimer = setTimeout(() => {
+      setIsSplashVisible(false);
+    }, 280);
+    return () => clearTimeout(unmountTimer);
+  }, [isSplashFading]);
+
   // Handle character selection and scroll to showcase
   const handleSelectCharacter = (char: Character) => {
     setSelectedCharacterId(char.id);
@@ -283,25 +322,17 @@ export default function ProfileClient({ uid, initialData }: ProfileClientProps) 
     }, 50);
   };
 
-  if (loading) {
-    return (
-      <LoadingScreen
-        variant="fullscreen"
-        autoProgress
-        autoProgressDuration={6000}
-        title="CONNECTING TO AKASHA TERMINAL"
-        tips={[
-          "Fetching character showcase from Irminsul network...",
-          "Tip: Explore every corner for hidden treasures.",
-          "Calculating artifact Crit Value and Roll Value percentiles...",
-          "Did you know? Saving often prevents lost progress!",
-          "Nightsoul Transmission allows Natlan warriors to traverse terrain with ease.",
-          "Remember to condense your Original Resin at any Crafting Bench!",
-          "Pro tip: Read the manual for secret moves.",
-        ]}
-      />
-    );
-  }
+  const splashOverlay = isSplashVisible ? (
+    <div
+      data-testid="profile-mercury-loader"
+      className={cn(
+        "fixed inset-0 z-[100] flex items-center justify-center bg-black transition-opacity duration-300",
+        isSplashFading ? "opacity-0 pointer-events-none" : "opacity-100"
+      )}
+    >
+      <MercuryRailLoader label="Loading showcase" width={220} speed={1800} />
+    </div>
+  ) : null;
 
   if (error) {
     return (
@@ -333,7 +364,18 @@ export default function ProfileClient({ uid, initialData }: ProfileClientProps) 
     );
   }
 
-  if (!data) return null;
+  if (loading || !data) {
+    return (
+      splashOverlay ?? (
+        <div
+          data-testid="profile-mercury-loader"
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-black"
+        >
+          <MercuryRailLoader label="Loading showcase" width={220} speed={1800} />
+        </div>
+      )
+    );
+  }
 
   // Selected character & live player badge fields
   const selectedCharacter =
@@ -359,7 +401,9 @@ export default function ProfileClient({ uid, initialData }: ProfileClientProps) 
       : 'Updated via Enka.Network';
 
   return (
-    <div className="min-h-screen p-3 md:p-6 lg:p-8 max-w-7xl mx-auto space-y-6">
+    <>
+      {splashOverlay}
+      <div className="min-h-screen p-3 md:p-6 lg:p-8 max-w-7xl mx-auto space-y-6">
       {/* ── Top Bar: Last Update Timestamp & Refresh Button ──────────────── */}
       <div className="flex items-center justify-between text-xs text-zinc-400 font-mono px-1">
         <div className="flex items-center gap-2">
@@ -1241,5 +1285,6 @@ export default function ProfileClient({ uid, initialData }: ProfileClientProps) 
         )}
       </div>
     </div>
+    </>
   );
 }

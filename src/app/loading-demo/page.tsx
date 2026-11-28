@@ -1,15 +1,9 @@
-"use client";
-
-import LoadingScreen from "@/components/ui/8bit-loading-screen";
+import { MercuryRailLoader } from "@/components/ui/mercury-rail-loader";
 
 export default function LoadingDemoPage() {
   return (
-    <div className="flex w-full min-h-screen items-center justify-center bg-background p-8 retro">
-      <LoadingScreen
-        className="min-w-[300px] md:min-w-[400px]"
-        autoProgress
-        autoProgressDuration={8000}
-      />
+    <div className="flex w-full h-screen items-center justify-center bg-background text-foreground">
+      <MercuryRailLoader label="Syncing changes" width={220} speed={2100} />
     </div>
   );
 }
